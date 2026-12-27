@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Supermarket Simulator 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,sans-serif;color:#fff}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.panel{background:#101820d9;border:1px solid #ffffff25;border-radius:12px;padding:10px 14px;backdrop-filter:blur(8px);box-shadow:0 8px 25px #0005}.top{position:absolute;top:12px;left:12px;display:flex;gap:8px;flex-wrap:wrap}.stat{font-weight:700;font-size:14px}.stat span{color:#76e3a2}.help{position:absolute;right:12px;top:12px;max-width:220px;font-size:12px;line-height:1.5;color:#d4e1e8}.prompt{position:absolute;bottom:16%;left:50%;transform:translateX(-50%);font-weight:bold;font-size:14px;text-align:center;min-width:190px}.cross{position:absolute;left:50%;top:50%;width:5px;height:5px;background:#fff;border-radius:50%;box-shadow:0 0 5px #000}.mobile{display:none;pointer-events:auto}.stick{position:absolute;left:22px;bottom:28px;width:118px;height:118px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55;touch-action:none}.knob{position:absolute;left:34px;top:34px;width:46px;height:46px;border-radius:50%;background:#ffffff9c}.action{position:absolute;right:24px;bottom:38px;width:72px;height:72px;border:0;border-radius:50%;background:#20a66a;color:white;font-weight:bold;font-size:13px;box-shadow:0 5px 15px #0007}.hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#dbe4e8;text-shadow:0 1px 3px #000;white-space:nowrap}
+@media(pointer:coarse){.mobile{display:block}.help{display:none}.hint{bottom:5px}}
+</style></head><body>
+<div id="hud"><div class="top"><div class="panel stat">💵 Деньги: <span id="money">$250</span></div><div class="panel stat">🛒 Корзина: <span id="basket">0</span>/5</div><div class="panel stat">⭐ Репутация: <span id="rep">0</span></div></div><div class="panel help">WASD — ходить · мышь — камера<br>Пробел — прыгнуть · E — взять товар<br>Подойди к кассе и нажми E, чтобы оплатить.</div><div class="cross"></div><div class="panel prompt" id="prompt">Добро пожаловать в магазин!</div><div class="mobile"><div class="stick" id="stick"><div class="knob" id="knob"></div></div><button class="action" id="act">ВЗЯТЬ</button></div><div class="hint">SUPERMARKET SIMULATOR 3D · мини-версия</div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc4d3);scene.fog=new THREE.Fog(0x9fc4d3,28,75);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,150);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe7f5ff,0x66705d,2));
+const sun=new THREE.DirectionalLight(0xfff1d5,2.3);sun.position.set(-8,16,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const floorMat=mat(0xd5d9d5),wallMat=mat(0xe8ece8),dark=mat(0x263746),wood=mat(0x9b7048),metal=mat(0x687782,.35,.65);
+function box(w,h,d,x,y,z,material,shadow=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
+box(32,.3,28,0,-.2,0,floorMat);box(32,5,.35,0,2.3,-14,wallMat);box(32,5,.35,0,2.3,14,wallMat);box(.35,5,28,-16,2.3,0,wallMat);box(.35,5,28,16,2.3,0,wallMat);
+for(let x=-12;x<=12;x+=6){box(.12,4,.12,x,2,0,mat(0xffffff));box(5.8,.12,.12,x,4.4,0,mat(0xffffff))}
+for(let x=-10;x<=10;x+=5){const lamp=new THREE.PointLight(0xfff4d8,35,13);lamp.position.set(x,4.1,0);scene.add(lamp);box(2,.12,.7,x,4.35,0,mat(0xfff1c9))}
+ // entrance doors and sign
+box(6,1.1,.25,0,4.1,-13.75,mat(0x176b55)); 
+function textSprite(txt){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');g.fillStyle='#135a45';g.fillRect(0,0,512,128);g.fillStyle='white';g.font='bold 54px Arial';g.textAlign='center';g.fillText(txt,256,82);const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t}));s.scale.set(6,1.5,1);s.position.set(0,4.1,-13.55);scene.add(s)}textSprite('FRESH MARKET');
+const shelves=[],products=[];
+function shelf(x,z){box(3.6,.18,1.1,x,.65,z,metal);box(3.6,.18,1.1,x,1.65,z,metal);box(3.6,.18,1.1,x,2.65,z,metal);box(.12,2.8,.12,x-1.72,1.4,z,metal);box(.12,2.8,.12,x+1.72,1.4,z,metal);box(3.6,.1,.1,x,2.95,z,metal);shelves.push({x,z});}
+for(const z of [-7,-2,3,8]){shelf(-8,z);shelf(-2,z);shelf(4,z)}
+const colors=[0xe85d4a,0x4c91db,0xe7c34e,0x6cba78,0xb47bd5,0xe58d43];
+const names=['Яблоки','Сок','Хлеб','Молоко','Хлопья','Печенье'];
+let idx=0;
+for(const s of shelves){for(let level=0;level<2;level++)for(let i=0;i<5;i++){const x=s.x-1.35+i*.67,z=s.z+(i%2)*.08,y=level?2.0:1.0;const pm=mat(colors[(idx+i+level)%colors.length],.4);const p=box(.34,.48,.38,x,y,z,pm);p.userData={name:names[(idx+i)%names.length],price:8+((idx+i)%5)*2,available:true};products.push(p)}idx++}
+ // checkout counter
+box(4,.9,1.3,10,.45,-9,wood);box(1.2,.1,.8,10,1,-9,mat(0x1d252b));box(.5,.7,.5,8.8,.85,-9,mat(0x303b44));const register=box(.6,.28,.45,11.2,1.05,-9,mat(0x18252d));
+const sign=box(2,.6,.15,10,2,-9.65,mat(0x16744f)); 
+// player, simple stylized third-person character
+const player=new THREE.Group();scene.add(player);
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.75,4,8),mat(0x2877c7));body.position.y=1.05;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),mat(0xe4b58e));head.position.y=1.75;head.castShadow=true;player.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(.3,16,8,0,Math.PI*2,0,Math.PI/2),mat(0x3a2a20));hair.position.y=1.86;player.add(hair);
+const legs=[];for(let x of [-.19,.19]){const l=new THREE.Mesh(new THREE.BoxGeometry(.22,.65,.25),mat(0x273342));l.position.set(x,.35,0);player.add(l);legs.push(l)}
+player.position.set(0,0,11);
+const keys={};let yaw=0,pitch=-.15,velY=0,onGround=true,moveX=0,moveZ=0;
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='Space'&&onGround){velY=6;onGround=false}});
+addEventListener('keyup',e=>keys[e.code]=false);
+let dragging=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){dragging=true;lastX=e.clientX;lastY=e.clientY}});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(dragging){yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-.65,Math.min(.35,pitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY}});
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);setStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)setStick(e)});
+stick.addEventListener('pointerup',e=>{if(e.pointerId===stickId){stickId=null;moveX=moveZ=0;knob.style.transform='translate(0,0)'}});
+function setStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),k=Math.min(1,len/43);moveX=dx/Math.max(len,1)*k;moveZ=dy/Math.max(len,1)*k;knob.style.transform='translate('+moveX*34+'px,'+moveZ*34+'px)'}
+document.getElementById('act').onclick=interact;
+let basket=[],money=250,rep=0;const moneyEl=document.getElementById('money'),basketEl=document.getElementById('basket'),repEl=document.getElementById('rep'),prompt=document.getElementById('prompt');
+function update(){moneyEl.textContent='$'+money;basketEl.textContent=basket.length;repEl.textContent=rep}
+function nearest(){let best=null,dist=2.4;for(const p of products){if(!p.userData.available)continue;const d=p.position.distanceTo(new THREE.Vector3(player.position.x,1,player.position.z));if(d<dist){dist=d;best=p}}return best}
+function interact(){const p=nearest();const dCheckout=Math.hypot(player.position.x-10,player.position.z+9);if(p&&basket.length<5){basket.push(p.userData);p.userData.available=false;p.visible=false;update();prompt.textContent=p.userData.name+' добавлен в корзину';return}if(dCheckout<3){if(!basket.length){prompt.textContent='Корзина пуста. Возьми товары с полок.';return}const total=basket.reduce((a,b)=>a+b.price,0);if(money>=total){money-=total;rep+=basket.length;basket=[];for(const p of products){p.visible=true;p.userData.available=true}update();prompt.textContent='Покупка оплачена! −$'+total+' · Отличная работа!'}else prompt.textContent='Не хватает денег! Нужно $'+total;return}prompt.textContent='Подойди ближе к товару или кассе.'}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-moveZ;let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+moveX;const len=Math.hypot(f,s);if(len>1){f/=len;s/=len}const speed=5;player.position.x+=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt;player.position.z+=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;player.position.x=Math.max(-14.5,Math.min(14.5,player.position.x));player.position.z=Math.max(-12.5,Math.min(12.5,player.position.z));
+velY-=15*dt;player.position.y+=velY*dt;if(player.position.y<=0){player.position.y=0;velY=0;onGround=true}
+if(len>.05){player.rotation.y=Math.atan2(s,f)+yaw;legs[0].rotation.x=Math.sin(performance.now()*.012)*.6;legs[1].rotation.x=-legs[0].rotation.x}else{legs.forEach(l=>l.rotation.x=0)}
+const target=new THREE.Vector3(player.position.x,player.position.y+1.2,player.position.z);const offset=new THREE.Vector3(Math.sin(yaw)*5,2.6-pitch*2,Math.cos(yaw)*5);camera.position.lerp(target.clone().add(offset),.12);camera.lookAt(target);
+const p=nearest(),checkout=Math.hypot(player.position.x-10,player.position.z+9);if(p)prompt.textContent='E / ВЗЯТЬ: '+p.userData.name+' · $'+p.userData.price;else if(checkout<3)prompt.textContent='E / ОПЛАТИТЬ ПОКУПКИ';else prompt.textContent='Исследуй магазин и собери 5 товаров.';
+renderer.render(scene,camera)}
+const clock=new THREE.Clock();animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script></body></html>
